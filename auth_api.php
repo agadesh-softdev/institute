@@ -49,12 +49,45 @@ switch ($action) {
         enrollCourse($data);
         break;
         
+    case 'submit_talent_request':
+        submitTalentRequest($data);
+        break;
+        
     case 'get_my_courses':
         getMyCourses();
         break;
         
     default:
         echo json_encode(['success' => false, 'message' => 'Invalid action']);
+}
+
+function submitTalentRequest($data) {
+    $conn = getDBConnection();
+    
+    $full_name = sanitize($data['full_name'] ?? '');
+    $email = sanitize($data['email'] ?? '');
+    $phone = sanitize($data['phone'] ?? '');
+    $qualification = sanitize($data['qualification'] ?? '');
+    $experience = sanitize($data['experience'] ?? '');
+    $other_details = sanitize($data['other_details'] ?? '');
+    $user_id = $_SESSION['user_id'] ?? null;
+    
+    if (empty($full_name) || empty($email) || empty($phone) || empty($qualification)) {
+        echo json_encode(['success' => false, 'message' => 'All required fields must be filled']);
+        return;
+    }
+    
+    $stmt = $conn->prepare("INSERT INTO talent_requests (user_id, full_name, email, phone, qualification, experience, other_details) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("issssss", $user_id, $full_name, $email, $phone, $qualification, $experience, $other_details);
+    
+    if ($stmt->execute()) {
+        echo json_encode(['success' => true, 'message' => 'Request submitted successfully']);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'Failed to submit request: ' . $stmt->error]);
+    }
+    
+    $stmt->close();
+    $conn->close();
 }
 
 function handleSignup($data) {

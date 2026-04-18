@@ -109,6 +109,36 @@ if (isset($_GET['toggle_course'])) {
     }
 }
 
+// Handle staffing status update
+if (isset($_GET['update_staffing'])) {
+    $id = intval($_GET['update_staffing']);
+    $status = $conn->real_escape_string($_GET['status'] ?? 'pending');
+    
+    $sql = "UPDATE staffing_requests SET status = '$status' WHERE id = $id";
+    
+    if ($conn->query($sql) === TRUE) {
+        $staffing_message = "Staffing request status updated to $status!";
+        $staffing_message_type = "success";
+    } else {
+        $staffing_message = "Error updating status: " . $conn->error;
+        $staffing_message_type = "danger";
+    }
+}
+
+// Handle staffing deletion
+if (isset($_GET['delete_staffing'])) {
+    $id = intval($_GET['delete_staffing']);
+    $sql = "DELETE FROM staffing_requests WHERE id = $id";
+    
+    if ($conn->query($sql) === TRUE) {
+        $staffing_message = "Staffing request deleted successfully!";
+        $staffing_message_type = "success";
+    } else {
+        $staffing_message = "Error deleting request: " . $conn->error;
+        $staffing_message_type = "danger";
+    }
+}
+
 // Handle user deletion
 if (isset($_GET['delete_user'])) {
     $id = intval($_GET['delete_user']);
@@ -138,6 +168,22 @@ if (isset($_GET['update_enrollment'])) {
     }
 }
 
+// Handle talent request status update
+if (isset($_GET['update_talent_status'])) {
+    $id = intval($_GET['update_talent_status']);
+    $status = $conn->real_escape_string($_GET['status'] ?? 'pending');
+    
+    $sql = "UPDATE talent_requests SET status = '$status' WHERE id = $id";
+    
+    if ($conn->query($sql) === TRUE) {
+        $talent_message = "Talent request status updated to $status!";
+        $talent_message_type = "success";
+    } else {
+        $talent_message = "Error updating status: " . $conn->error;
+        $talent_message_type = "danger";
+    }
+}
+
 // Handle enrollment deletion
 if (isset($_GET['delete_enrollment'])) {
     $id = intval($_GET['delete_enrollment']);
@@ -164,6 +210,10 @@ $total_courses = $conn->query("SELECT COUNT(*) as count FROM courses")->fetch_as
 $active_courses = $conn->query("SELECT COUNT(*) as count FROM courses WHERE status='active'")->fetch_assoc()['count'];
 $today_users = $conn->query("SELECT COUNT(*) as count FROM users WHERE DATE(created_at) = CURDATE() AND email != 'admin@aspironet.com'")->fetch_assoc()['count'];
 $total_enrollments = $conn->query("SELECT COUNT(*) as count FROM enrollments")->fetch_assoc()['count'];
+$total_talent_requests = $conn->query("SELECT COUNT(*) as count FROM talent_requests")->fetch_assoc()['count'];
+
+// Get all talent requests
+$talent_requests_result = $conn->query("SELECT * FROM talent_requests ORDER BY created_at DESC");
 
 // Get course for editing
 $edit_course = null;
@@ -192,32 +242,40 @@ if (isset($_GET['edit_course'])) {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
     :root {
-        --primary: #2c3e50;
-        --secondary: #3498db;
-        --success: #2ecc71;
-        --warning: #f39c12;
-        --danger: #e74c3c;
+        --primary: #1e293b;
+        --secondary: #3b82f6;
+        --purple: #8b5cf6;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --info: #3b82f6;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --bg-dark: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+        --glass-bg: rgba(30, 41, 59, 0.7);
+        --glass-border: rgba(255, 255, 255, 0.1);
     }
 
     body {
-        background-color: #f8f9fa;
+        background: var(--bg-dark);
+        color: var(--text-main);
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         overflow-x: hidden;
+        min-height: 100vh;
     }
 
     /* Phone link styling */
     a[href^="tel:"] {
-        color: #2c3e50;
+        color: var(--text-muted);
         text-decoration: none;
         transition: color 0.3s;
     }
 
     a[href^="tel:"]:hover {
-        color: #3498db;
+        color: var(--secondary);
         text-decoration: underline;
     }
 
-    /* User details modal improvements */
     .avatar-circle {
         display: flex;
         align-items: center;
@@ -228,30 +286,35 @@ if (isset($_GET['edit_course'])) {
     }
 
     .sidebar {
-        background: var(--primary);
+        background: rgba(15, 23, 42, 0.9);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-right: 1px solid var(--glass-border);
         color: white;
         min-height: 100vh;
         position: fixed;
         width: 250px;
         z-index: 1000;
-        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
         transition: all 0.3s;
     }
 
     .sidebar-logo {
         padding: 20px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        border-bottom: 1px solid var(--glass-border);
         text-align: center;
     }
 
     .sidebar-logo h4 {
         margin: 0;
         font-weight: 600;
+        background: linear-gradient(135deg, var(--secondary), var(--purple));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
     }
 
     .sidebar-logo small {
         font-size: 0.8rem;
-        opacity: 0.8;
+        color: var(--text-muted);
     }
 
     .sidebar-menu {
@@ -259,24 +322,17 @@ if (isset($_GET['edit_course'])) {
     }
 
     .sidebar-menu .nav-link {
-        color: rgba(255, 255, 255, 0.8);
+        color: var(--text-muted);
         padding: 12px 20px;
-        margin: 5px 0;
-        border-radius: 0;
-        border-left: 3px solid transparent;
+        margin: 5px 15px;
+        border-radius: 10px;
         transition: all 0.3s;
     }
 
-    .sidebar-menu .nav-link:hover {
+    .sidebar-menu .nav-link:hover, .sidebar-menu .nav-link.active {
         color: white;
-        background: rgba(255, 255, 255, 0.1);
-        border-left: 3px solid var(--secondary);
-    }
-
-    .sidebar-menu .nav-link.active {
-        color: white;
-        background: rgba(255, 255, 255, 0.1);
-        border-left: 3px solid var(--secondary);
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2));
+        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
     }
 
     .main-content {
@@ -286,169 +342,228 @@ if (isset($_GET['edit_course'])) {
     }
 
     .topbar {
-        background: white;
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
         padding: 15px 20px;
-        border-radius: 10px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        margin-bottom: 20px;
+        border-radius: 16px;
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        margin-bottom: 25px;
         display: flex;
         justify-content: space-between;
         align-items: center;
     }
 
     .stat-card {
-        background: white;
-        border-radius: 10px;
-        padding: 20px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
         margin-bottom: 20px;
-        transition: transform 0.3s;
+        transition: all 0.3s;
     }
 
     .stat-card:hover {
         transform: translateY(-5px);
+        box-shadow: 0 15px 40px rgba(59, 130, 246, 0.2);
+        border-color: rgba(59, 130, 246, 0.4);
     }
 
     .stat-icon {
         width: 60px;
         height: 60px;
-        border-radius: 50%;
+        border-radius: 16px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 24px;
         margin-bottom: 15px;
+        background: rgba(255, 255, 255, 0.05);
     }
 
     .stat-number {
         font-size: 2.5rem;
         font-weight: 700;
         margin-bottom: 5px;
+        color: white;
     }
 
     .stat-text {
-        color: #6c757d;
+        color: var(--text-muted);
         font-size: 0.9rem;
+        font-weight: 500;
     }
 
     .table-responsive {
-        background: white;
-        border-radius: 10px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
         overflow: hidden;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .table {
+        color: var(--text-main);
+        margin-bottom: 0;
     }
 
     .table th {
         border-top: none;
+        border-bottom: 1px solid var(--glass-border);
         font-weight: 600;
-        color: var(--primary);
+        color: var(--text-muted);
+        background: rgba(255, 255, 255, 0.02);
+        padding: 15px;
+    }
+
+    .table td {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        padding: 15px;
+        vertical-align: middle;
+        background: transparent;
+    }
+
+    .table-hover tbody tr:hover td {
+        background: rgba(255, 255, 255, 0.03);
+        color: white;
     }
 
     .badge-status {
-        padding: 5px 10px;
+        padding: 6px 12px;
         border-radius: 20px;
-        font-weight: 500;
-        font-size: 0.8rem;
+        font-weight: 600;
+        font-size: 0.75rem;
+        letter-spacing: 0.5px;
     }
 
-    .badge-active {
-        background: #d4edda;
-        color: #155724;
-    }
+    .badge-active { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-inactive { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-student { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .badge-professional { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-corporate { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.3); }
 
-    .badge-inactive {
-        background: #f8d7da;
-        color: #721c24;
-    }
-
-    .badge-student {
-        background: #cfe2ff;
-        color: #084298;
-    }
-
-    .badge-professional {
-        background: #fff3cd;
-        color: #856404;
-    }
-
-    .badge-corporate {
-        background: #d1ecf1;
-        color: #0c5460;
-    }
-
-    .btn-action {
-        padding: 5px 10px;
-        font-size: 0.8rem;
-        margin: 2px;
-    }
+    .btn-action { padding: 5px 10px; font-size: 0.8rem; margin: 2px; }
 
     .modal-content {
-        border: none;
-        border-radius: 15px;
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        background: rgba(30, 41, 59, 0.95);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+        color: white;
     }
 
-    .modal-header {
-        border-bottom: none;
-        padding: 25px 30px 15px;
+    .modal-header { border-bottom: 1px solid var(--glass-border); padding: 25px 30px 15px; }
+    .modal-body { padding: 25px 30px 30px; }
+    
+    .modal-header .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+
+    .form-control, .form-select {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        color: white;
+        border-radius: 12px;
+        padding: 12px 15px;
+        transition: all 0.3s;
     }
 
-    .modal-body {
-        padding: 15px 30px 30px;
-    }
-
-    .form-control,
-    .form-select {
-        border-radius: 8px;
-        padding: 10px 15px;
-        border: 1px solid #dee2e6;
-    }
-
-    .form-control:focus,
-    .form-select:focus {
+    .form-control:focus, .form-select:focus {
+        background: rgba(255, 255, 255, 0.08);
         border-color: var(--secondary);
-        box-shadow: 0 0 0 0.25rem rgba(52, 152, 219, 0.25);
+        color: white;
+        box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
     }
+    
+    .form-label { color: var(--text-muted); font-size: 0.9rem; font-weight: 500; }
 
     .chart-container {
-        background: white;
-        border-radius: 10px;
-        padding: 20px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
         margin-bottom: 20px;
+    }
+
+    /* Buttons */
+    .btn-primary {
+        background: linear-gradient(135deg, var(--secondary), var(--purple));
+        border: none;
+        color: white;
+        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+    }
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #2563eb, #7c3aed);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.5);
+        color: white;
+    }
+    .btn-outline-primary {
+        color: var(--secondary);
+        border-color: rgba(59, 130, 246, 0.5);
+    }
+    .btn-outline-primary:hover {
+        background: rgba(59, 130, 246, 0.2);
+        border-color: var(--secondary);
+        color: white;
+    }
+    .btn-outline-danger {
+        color: #fca5a5;
+        border-color: rgba(239, 68, 68, 0.3);
+    }
+    .btn-outline-danger:hover {
+        background: rgba(239, 68, 68, 0.2);
+        border-color: var(--danger);
+        color: white;
+    }
+    .btn-outline-warning {
+        color: #fcd34d;
+        border-color: rgba(245, 158, 11, 0.3);
+    }
+    .btn-outline-warning:hover {
+        background: rgba(245, 158, 11, 0.2);
+        border-color: var(--warning);
+        color: white;
+    }
+    .btn-success {
+        background: linear-gradient(135deg, #10b981, #059669);
+        border: none;
+    }
+    .btn-info {
+        background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        border: none;
+        color: white;
+    }
+    .btn-warning {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        border: none;
+        color: white;
     }
 
     /* Mobile responsive */
     @media (max-width: 992px) {
-        .sidebar {
-            margin-left: -250px;
-        }
-
-        .main-content {
-            margin-left: 0;
-        }
-
-        .sidebar.mobile-show {
-            margin-left: 0;
-        }
+        .sidebar { margin-left: -250px; }
+        .main-content { margin-left: 0; }
+        .sidebar.mobile-show { margin-left: 0; }
     }
 
     /* Animations */
     @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
     }
-
-    .fade-in {
-        animation: fadeIn 0.5s ease-in;
-    }
+    .fade-in { animation: fadeIn 0.5s ease-in; }
+    
+    h4, h5 { color: white; }
     </style>
 </head>
 
@@ -488,6 +603,12 @@ if (isset($_GET['edit_course'])) {
                     <a class="nav-link" href="#enrollments">
                         <i class="bi bi-clipboard-check me-2"></i> Enrollments
                         <span class="badge bg-warning float-end"><?php echo $total_enrollments; ?></span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#talent-requests">
+                        <i class="bi bi-person-badge me-2"></i> Talent Requests
+                        <span class="badge bg-info float-end"><?php echo $total_talent_requests; ?></span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -1024,6 +1145,192 @@ if (isset($_GET['edit_course'])) {
                 <?php endif; ?>
             </div>
         </section>
+        
+
+        <!-- Talent Requests Section -->
+        <section id="talent-requests" class="fade-in" style="display: none;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4 class="mb-0">Talent & Staffing Requests</h4>
+                <span class="badge bg-info p-2 px-3"><?php echo $total_talent_requests; ?> Total Requests</span>
+            </div>
+
+            <div class="glass-card overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Name</th>
+                                <th>Contact Info</th>
+                                <th>Qualification</th>
+                                <th>Experience</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($talent_requests_result && $talent_requests_result->num_rows > 0): ?>
+                                <?php while($request = $talent_requests_result->fetch_assoc()): ?>
+                                    <tr>
+                                        <td>
+                                            <div class="small fw-bold text-white"><?php echo date('M d, Y', strtotime($request['created_at'])); ?></div>
+                                            <div class="text-muted small"><?php echo date('h:i A', strtotime($request['created_at'])); ?></div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-bold text-white"><?php echo htmlspecialchars($request['full_name']); ?></div>
+                                            <div class="text-muted small">ID: #TR-<?php echo $request['id']; ?></div>
+                                        </td>
+                                        <td>
+                                            <div class="text-white"><i class="bi bi-envelope me-1 text-muted"></i><?php echo htmlspecialchars($request['email']); ?></div>
+                                            <div class="text-white"><i class="bi bi-telephone me-1 text-muted"></i><?php echo htmlspecialchars($request['phone']); ?></div>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary text-white fw-normal"><?php echo htmlspecialchars($request['qualification']); ?></span>
+                                        </td>
+                                        <td>
+                                            <div class="text-truncate text-muted small" style="max-width: 200px;" title="<?php echo htmlspecialchars($request['experience']); ?>">
+                                                <?php echo htmlspecialchars($request['experience']); ?>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="status-badge status-<?php echo $request['status']; ?>">
+                                                <?php echo ucfirst($request['status']); ?>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" onclick="alert('Details: <?php echo addslashes($request['experience']); ?>\n\nOther: <?php echo addslashes($request['other_details']); ?>')">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                                <button class="btn btn-outline-success" onclick="updateTalentStatus(<?php echo $request['id']; ?>, 'processed')">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endwhile; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="7" class="text-center py-5">
+                                        <i class="bi bi-inbox display-4 text-muted mb-3 d-block"></i>
+                                        <p class="text-muted">No talent requests found yet.</p>
+                                    </td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- Staffing Requests Section -->
+<section id="staffing" class="fade-in" style="display: none;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4>Staffing Requests</h4>
+        <span class="badge bg-primary">Total: 
+            <?php 
+            $staffing_total = $conn->query("SELECT COUNT(*) as count FROM staffing_requests")->fetch_assoc()['count'] ?? 0;
+            echo $staffing_total;
+            ?>
+        </span>
+    </div>
+
+    <div class="stat-card">
+        <?php
+        // Check if staffing_requests table exists
+        $table_check = $conn->query("SHOW TABLES LIKE 'staffing_requests'");
+        if ($table_check->num_rows > 0) {
+            $staffing_sql = "SELECT * FROM staffing_requests ORDER BY request_date DESC";
+            $staffing_result = $conn->query($staffing_sql);
+            
+            if ($staffing_result && $staffing_result->num_rows > 0): ?>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Company</th>
+                                <th>Contact Person</th>
+                                <th>Contact</th>
+                                <th>Positions</th>
+                                <th>Urgency</th>
+                                <th>Request Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php while($request = $staffing_result->fetch_assoc()): ?>
+                            <tr>
+                                <td>
+                                    <code><?php echo htmlspecialchars($request['request_id']); ?></code>
+                                </td>
+                                <td>
+                                    <div class="fw-bold"><?php echo htmlspecialchars($request['company_name']); ?></div>
+                                </td>
+                                <td><?php echo htmlspecialchars($request['contact_person']); ?></td>
+                                <td>
+                                    <div><?php echo htmlspecialchars($request['email']); ?></div>
+                                    <small><?php echo htmlspecialchars($request['phone']); ?></small>
+                                </td>
+                                <td><?php echo $request['positions']; ?></td>
+                                <td>
+                                    <span class="badge-status <?php 
+                                        if($request['urgency'] == 'immediate') echo 'badge-danger';
+                                        elseif($request['urgency'] == 'urgent') echo 'badge-warning';
+                                        else echo 'badge-info';
+                                    ?>">
+                                        <?php echo ucfirst($request['urgency']); ?>
+                                    </span>
+                                </td>
+                                <td><?php echo date('M d, Y', strtotime($request['request_date'])); ?></td>
+                                <td>
+                                    <span class="badge-status <?php 
+                                        if($request['status'] == 'pending') echo 'badge-warning';
+                                        elseif($request['status'] == 'contacted') echo 'badge-info';
+                                        elseif($request['status'] == 'in_progress') echo 'badge-primary';
+                                        elseif($request['status'] == 'completed') echo 'badge-success';
+                                        else echo 'badge-secondary';
+                                    ?>">
+                                        <?php echo ucfirst($request['status']); ?>
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" 
+                                            onclick="viewStaffingRequest(<?php echo $request['id']; ?>)">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-warning" 
+                                            onclick="updateStaffingStatus(<?php echo $request['id']; ?>)">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger" 
+                                            onclick="deleteStaffingRequest(<?php echo $request['id']; ?>)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endwhile; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="text-center py-5">
+                    <i class="bi bi-briefcase display-1 text-muted mb-3"></i>
+                    <h5>No staffing requests yet</h5>
+                    <p class="text-muted">Staffing requests from clients will appear here.</p>
+                </div>
+            <?php endif;
+        } else { ?>
+            <div class="text-center py-5">
+                <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+                <h5>No staffing requests yet</h5>
+                <p class="text-muted">Staffing requests will appear here when submitted.</p>
+            </div>
+        <?php } ?>
+    </div>
+</section>
+        </section>
 
         <!-- User Details Modal -->
         <div class="modal fade" id="userDetailsModal" tabindex="-1">
@@ -1207,6 +1514,46 @@ if (isset($_GET['edit_course'])) {
                 window.location.href = '?delete_enrollment=' + enrollmentId;
             }
         }
+
+        function updateTalentStatus(requestId, status) {
+            if (confirm('Update request status to ' + status + '?')) {
+                window.location.href = '?update_talent_status=' + requestId + '&status=' + status;
+            }
+        }
+        // Staffing Request functions
+function viewStaffingRequest(requestId) {
+    fetch(`get_staffing_details.php?id=${requestId}`)
+        .then(response => response.text())
+        .then(html => {
+            const modal = document.createElement('div');
+            modal.className = 'modal fade';
+            modal.id = 'staffingDetailsModal';
+            modal.innerHTML = html;
+            document.body.appendChild(modal);
+            new bootstrap.Modal(modal).show();
+            modal.addEventListener('hidden.bs.modal', function() {
+                modal.remove();
+            });
+        })
+        .catch(error => {
+            alert('Error loading request details');
+        });
+}
+
+function updateStaffingStatus(requestId) {
+    const newStatus = prompt('Enter new status (pending/contacted/in_progress/completed/cancelled):');
+    if (newStatus && ['pending', 'contacted', 'in_progress', 'completed', 'cancelled'].includes(newStatus.toLowerCase())) {
+        if (confirm('Update staffing request status to ' + newStatus + '?')) {
+            window.location.href = '?update_staffing=' + requestId + '&status=' + newStatus.toLowerCase();
+        }
+    }
+}
+
+function deleteStaffingRequest(requestId) {
+    if (confirm('Are you sure you want to delete this staffing request?')) {
+        window.location.href = '?delete_staffing=' + requestId;
+    }
+}
         </script>
 
         <!-- Bootstrap JS -->
